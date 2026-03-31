@@ -1,0 +1,9 @@
+{
+  "name": "foam-cutter-editor",
+  "version": "1.0.0",
+  "description": "4-Axis CNC Foam Cutter Editor",
+  "scripts": {
+    "start": "npx serve .",
+    "dev": "npx serve ."
+  }
+}

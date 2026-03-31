@@ -1,0 +1,1733 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Foam Cutter Editor</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #1a1a2e;
+      color: #e0e0e0;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 16px;
+      background: #16162a;
+      border-bottom: 1px solid #2a2a4a;
+      gap: 16px;
+    }
+
+    .toolbar-section {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      padding: 8px 16px;
+      border: none;
+      border-radius: 6px;
+      background: #2a2a4a;
+      color: #e0e0e0;
+      cursor: pointer;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn:hover {
+      background: #3a3a5a;
+    }
+
+    .btn.primary {
+      background: #4a9eff;
+      color: #fff;
+    }
+
+    .btn.primary:hover {
+      background: #3a8eef;
+    }
+
+    .btn.danger {
+      background: #ff4a4a;
+      color: #fff;
+    }
+
+    .btn.danger:hover {
+      background: #ef3a3a;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #ff4a4a;
+    }
+
+    .status-dot.connected {
+      background: #4aff4a;
+    }
+
+    .status-dot.pending {
+      background: #ffb84a;
+    }
+
+    /* Main layout */
+    .main-content {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* Panels */
+    .panel {
+      width: 300px;
+      background: #1e1e38;
+      border-right: 1px solid #2a2a4a;
+      overflow-y: auto;
+      padding: 16px;
+    }
+
+    .panel-right {
+      border-right: none;
+      border-left: 1px solid #2a2a4a;
+    }
+
+    .panel h3 {
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #888;
+      margin-bottom: 16px;
+    }
+
+    .panel h4 {
+      font-size: 12px;
+      color: #666;
+      margin: 16px 0 8px;
+      padding-top: 16px;
+      border-top: 1px solid #2a2a4a;
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 12px;
+      color: #999;
+      margin-bottom: 4px;
+    }
+
+    .form-group input,
+    .form-group select {
+      width: 100%;
+      padding: 8px;
+      background: #2a2a4a;
+      border: 1px solid #3a3a5a;
+      border-radius: 4px;
+      color: #e0e0e0;
+      font-size: 14px;
+    }
+
+    .form-group input:focus,
+    .form-group select:focus {
+      outline: none;
+      border-color: #4a9eff;
+    }
+
+    .form-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .form-row .form-group {
+      flex: 1;
+    }
+
+    /* Viewport */
+    .viewport-container {
+      flex: 1;
+      position: relative;
+      background: #12121e;
+    }
+
+    #viewport {
+      width: 100%;
+      height: 100%;
+    }
+
+    .viewport-controls {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      display: flex;
+      gap: 4px;
+    }
+
+    .viewport-controls button {
+      padding: 6px 10px;
+      background: rgba(42, 42, 74, 0.9);
+      border: none;
+      border-radius: 4px;
+      color: #e0e0e0;
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    .viewport-controls button:hover {
+      background: rgba(74, 158, 255, 0.5);
+    }
+
+    /* Status bar */
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 16px;
+      background: #16162a;
+      border-top: 1px solid #2a2a4a;
+      font-size: 12px;
+      color: #888;
+    }
+
+    /* G-code preview */
+    .gcode-preview {
+      background: #12121e;
+      padding: 8px;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 11px;
+      max-height: 200px;
+      overflow-y: auto;
+      white-space: pre;
+      color: #4aff4a;
+    }
+
+    /* Modal */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+
+    .modal.hidden {
+      display: none;
+    }
+
+    .modal-content {
+      background: #1e1e38;
+      border-radius: 8px;
+      min-width: 400px;
+      max-width: 90vw;
+    }
+
+    .modal-large {
+      width: 90vw;
+      height: 80vh;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px;
+      border-bottom: 1px solid #2a2a4a;
+    }
+
+    .modal-header h2 {
+      font-size: 18px;
+    }
+
+    .modal-close {
+      background: none;
+      border: none;
+      color: #888;
+      font-size: 24px;
+      cursor: pointer;
+    }
+
+    .modal-body {
+      padding: 16px;
+      max-height: calc(80vh - 120px);
+      overflow-y: auto;
+    }
+
+    .modal-footer {
+      padding: 16px;
+      border-top: 1px solid #2a2a4a;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    /* Slicer layout */
+    .slicer-layout {
+      display: flex;
+      height: calc(80vh - 120px);
+      gap: 16px;
+    }
+
+    .slicer-viewport {
+      flex: 1;
+      background: #12121e;
+      border-radius: 8px;
+    }
+
+    .slicer-controls {
+      width: 280px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .slicer-status {
+      padding: 8px 12px;
+      background: #12121e;
+      border-radius: 4px;
+      font-size: 12px;
+      font-family: monospace;
+    }
+
+    .slicer-warnings {
+      max-height: 200px;
+      overflow-y: auto;
+    }
+
+    .warning-item {
+      padding: 8px 12px;
+      border-radius: 4px;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+
+    .warning-item.error {
+      background: rgba(255, 74, 74, 0.2);
+      border-left: 3px solid #ff4a4a;
+      color: #ff4a4a;
+    }
+
+    .warning-item.warning {
+      background: rgba(255, 184, 74, 0.2);
+      border-left: 3px solid #ffb84a;
+      color: #ffb84a;
+    }
+
+    .warning-item.success {
+      background: rgba(74, 255, 74, 0.2);
+      border-left: 3px solid #4aff4a;
+      color: #4aff4a;
+    }
+
+    /* Profile canvas */
+    #profile-preview {
+      width: 100%;
+      background: #12121e;
+      border-radius: 4px;
+    }
+
+    .toolpath-stats {
+      background: #12121e;
+      padding: 12px;
+      border-radius: 4px;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-size: 12px;
+    }
+
+    .stat-row span:last-child {
+      color: #4a9eff;
+      font-weight: 500;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <!-- Toolbar -->
+    <header class="toolbar">
+      <div class="toolbar-section">
+        <button class="btn" id="btn-import">Import STL/OBJ</button>
+        <button class="btn primary" id="btn-export">Export Cut File</button>
+      </div>
+
+      <div class="toolbar-section">
+        <span id="project-name">Foam Cutter Editor</span>
+      </div>
+
+      <div class="toolbar-section">
+        <span class="status-dot" id="status-dot"></span>
+        <span id="connection-text">Disconnected</span>
+        <button class="btn" id="btn-connect">Connect</button>
+        <button class="btn danger" id="btn-estop">E-STOP</button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <div class="main-content">
+      <!-- Left Panel -->
+      <aside class="panel">
+        <h3>Wing Profiles</h3>
+
+        <div class="form-group">
+          <label>Root Profile</label>
+          <select id="root-profile"></select>
+        </div>
+        <div class="form-group">
+          <label>Tip Profile</label>
+          <select id="tip-profile"></select>
+        </div>
+
+        <h4>Dimensions</h4>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Root Chord (mm)</label>
+            <input type="number" id="root-chord" value="200">
+          </div>
+          <div class="form-group">
+            <label>Tip Chord (mm)</label>
+            <input type="number" id="tip-chord" value="150">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Span (mm)</label>
+            <input type="number" id="wing-span" value="500">
+          </div>
+          <div class="form-group">
+            <label>Sweep (mm)</label>
+            <input type="number" id="wing-sweep" value="0">
+          </div>
+        </div>
+
+        <h4>Cutting Settings</h4>
+        <div class="form-group">
+          <label title="Delay between motor steps. Higher = slower cut, cleaner edges">Step Delay: <span
+              id="step-delay-value">10</span> ms</label>
+          <input type="range" id="step-delay" min="1" max="50" value="10">
+        </div>
+
+        <h4>Machine Setup</h4>
+        <div style="font-size:11px;color:#666;margin-bottom:12px;line-height:1.4">
+          Configure your CNC foam cutter machine dimensions.
+          The hot wire runs between two vertical towers.
+        </div>
+        <div class="form-group">
+          <label title="Horizontal distance between the two vertical towers where the hot wire is stretched">
+            Tower Distance (mm)
+            <span style="font-size:10px;color:#666;display:block">Distance between left and right towers</span>
+          </label>
+          <input type="number" id="tower-distance" value="600" min="100" max="2000">
+        </div>
+        <div class="form-group">
+          <label title="Distance from the left tower to where the foam block starts">
+            Foam Offset (mm)
+            <span style="font-size:10px;color:#666;display:block">Where foam starts from left tower</span>
+          </label>
+          <input type="number" id="foam-offset" value="100" min="0">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label title="Motor steps needed to move 1mm on X axis (left tower horizontal)">X Steps/mm</label>
+            <input type="number" id="steps-mm-x" value="100" step="0.1">
+          </div>
+          <div class="form-group">
+            <label title="Motor steps needed to move 1mm on Y axis (left tower vertical)">Y Steps/mm</label>
+            <input type="number" id="steps-mm-y" value="100" step="0.1">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label title="Motor steps needed to move 1mm on Z axis (right tower vertical)">Z Steps/mm</label>
+            <input type="number" id="steps-mm-z" value="100" step="0.1">
+          </div>
+          <div class="form-group">
+            <label title="Motor steps needed to move 1mm on A axis (right tower horizontal)">A Steps/mm</label>
+            <input type="number" id="steps-mm-a" value="100" step="0.1">
+          </div>
+        </div>
+
+        <div style="margin-top:16px;padding:12px;background:#1a1a2e;border-radius:4px;font-size:11px;color:#888;">
+          <strong style="color:#e0e0e0">Axis Guide:</strong><br>
+          X/Y = Left tower (root side)<br>
+          Z/A = Right tower (tip side)<br>
+          X/A = Horizontal motion<br>
+          Y/Z = Vertical motion (wire between)
+        </div>
+      </aside>
+
+      <!-- Viewport -->
+      <main class="viewport-container">
+        <div id="viewport"></div>
+        <div class="viewport-controls">
+          <button id="btn-top-view">Top</button>
+          <button id="btn-front-view">Front</button>
+          <button id="btn-side-view">Side</button>
+          <button id="btn-3d-view">3D</button>
+        </div>
+      </main>
+
+      <!-- Right Panel -->
+      <aside class="panel panel-right">
+        <h3>Toolpath</h3>
+
+        <h4>Profile Preview</h4>
+        <canvas id="profile-preview" width="268" height="150"></canvas>
+
+        <h4>Statistics</h4>
+        <div class="toolpath-stats">
+          <div class="stat-row">
+            <span>Total Distance:</span>
+            <span id="stat-distance">0 mm</span>
+          </div>
+          <div class="stat-row">
+            <span>Estimated Time:</span>
+            <span id="stat-time">0 min</span>
+          </div>
+          <div class="stat-row">
+            <span>Total Lines:</span>
+            <span id="stat-lines">0</span>
+          </div>
+        </div>
+
+        <h4>G-code Preview</h4>
+        <pre class="gcode-preview" id="gcode-preview">; No toolpath generated</pre>
+
+        <div style="margin-top: 16px; display: flex; gap: 8px;">
+          <button class="btn primary" id="btn-generate" style="flex:1">Generate</button>
+          <button class="btn" id="btn-run" style="flex:1">Run Cut</button>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Status Bar -->
+    <footer class="status-bar">
+      <span id="status-message">Ready</span>
+      <span id="machine-pos">X: 0 Y: 0 Z: 0 A: 0</span>
+    </footer>
+  </div>
+
+  <!-- Slicer Modal -->
+  <div id="slicer-modal" class="modal hidden">
+    <div class="modal-content modal-large">
+      <div class="modal-header">
+        <h2>3D Model Slicer</h2>
+        <button class="modal-close" id="close-slicer">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="slicer-layout">
+          <div class="slicer-viewport" id="slicer-viewport"></div>
+          <div class="slicer-controls">
+            <div class="slicer-status" id="slicer-status">Load a 3D model to begin</div>
+
+            <div class="form-group">
+              <label>Slice Axis</label>
+              <select id="slice-axis">
+                <option value="z">Z Axis (default)</option>
+                <option value="x">X Axis</option>
+                <option value="y">Y Axis</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>Root Position: <span id="root-slice-value">10%</span></label>
+              <input type="range" id="root-slice-pos" min="0" max="100" value="10">
+            </div>
+
+            <div class="form-group">
+              <label>Tip Position: <span id="tip-slice-value">90%</span></label>
+              <input type="range" id="tip-slice-pos" min="0" max="100" value="90">
+            </div>
+
+            <div class="form-group">
+              <label>Scale Factor</label>
+              <input type="number" id="model-scale" value="1.0" min="0.1" max="10" step="0.1">
+            </div>
+
+            <div id="slicer-warnings" class="slicer-warnings"></div>
+
+            <button class="btn primary" id="btn-apply-slices" style="width:100%">Apply Slices to Wing</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Connect Modal -->
+  <div id="connect-modal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Connect to Machine</h2>
+        <button class="modal-close" id="close-connect">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="margin-bottom:16px;padding:12px;background:#12121e;border-radius:4px;color:#888;font-size:12px;">
+          <strong style="color:#e0e0e0">Step 1:</strong> Run this command in a terminal:<br>
+          <code
+            style="background:#0a0a14;padding:4px 8px;border-radius:4px;display:inline-block;margin-top:8px;color:#4aff4a">
+            python start.py
+          </code>
+        </div>
+
+        <div style="margin-bottom:16px;padding:12px;background:#12121e;border-radius:4px;">
+          <strong style="color:#e0e0e0">Step 2:</strong> Connect to Server
+          <div class="form-group" style="margin-top:8px;margin-bottom:8px">
+            <input type="text" id="server-address" value="localhost:8765" style="width:70%;display:inline-block">
+            <button class="btn primary" id="btn-connect-server" style="width:28%;margin-left:2%">Connect</button>
+          </div>
+          <div id="server-status" style="font-size:11px;color:#888">Not connected</div>
+        </div>
+
+        <div style="padding:12px;background:#12121e;border-radius:4px;">
+          <strong style="color:#e0e0e0">Step 3:</strong> Select Arduino Port
+          <div class="form-group" style="margin-top:8px;margin-bottom:8px">
+            <select id="serial-port" style="width:70%;display:inline-block">
+              <option value="">Connect to server first...</option>
+            </select>
+            <button class="btn" id="btn-refresh-ports" style="width:28%;margin-left:2%">Refresh</button>
+          </div>
+          <button class="btn primary" id="btn-do-connect" style="width:100%;margin-top:8px">Connect to Arduino</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    // ============================================================
+    // FOAM CUTTER EDITOR - Single file web application
+    // ============================================================
+
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+    import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+
+    // Airfoil profiles (NACA coordinates)
+    const AIRFOILS = {
+      'NACA 2412': [[1, 0.00126], [0.95, 0.01202], [0.9, 0.02229], [0.8, 0.04109], [0.7, 0.05684], [0.6, 0.06899], [0.5, 0.07695], [0.4, 0.08003], [0.3, 0.07725], [0.2, 0.06704], [0.15, 0.05854], [0.1, 0.04733], [0.075, 0.04023], [0.05, 0.03172], [0.025, 0.02106], [0.0125, 0.01419], [0, 0], [0.0125, -0.01107], [0.025, -0.01467], [0.05, -0.01859], [0.075, -0.02100], [0.1, -0.02260], [0.15, -0.02440], [0.2, -0.02499], [0.3, -0.02396], [0.4, -0.02117], [0.5, -0.01744], [0.6, -0.01326], [0.7, -0.00897], [0.8, -0.00489], [0.9, -0.00144], [0.95, 0.00013], [1, 0.00126]],
+      'NACA 4412': [[1, 0.00147], [0.95, 0.01525], [0.9, 0.02852], [0.8, 0.05294], [0.7, 0.07327], [0.6, 0.08867], [0.5, 0.09796], [0.4, 0.10005], [0.3, 0.09357], [0.2, 0.07661], [0.15, 0.06360], [0.1, 0.04858], [0.075, 0.04021], [0.05, 0.03074], [0.025, 0.01987], [0.0125, 0.01323], [0, 0], [0.0125, -0.01108], [0.025, -0.01476], [0.05, -0.01879], [0.075, -0.02126], [0.1, -0.02290], [0.15, -0.02468], [0.2, -0.02507], [0.3, -0.02340], [0.4, -0.01992], [0.5, -0.01557], [0.6, -0.01107], [0.7, -0.00692], [0.8, -0.00356], [0.9, -0.00125], [0.95, -0.00046], [1, 0.00147]],
+      'Clark Y': [[1, 0], [0.95, 0.0114], [0.9, 0.0228], [0.8, 0.0444], [0.7, 0.0637], [0.6, 0.0800], [0.5, 0.0919], [0.4, 0.0985], [0.3, 0.0980], [0.25, 0.0949], [0.2, 0.0890], [0.15, 0.0797], [0.1, 0.0665], [0.075, 0.0576], [0.05, 0.0467], [0.025, 0.0323], [0.0125, 0.0222], [0, 0], [0.0125, -0.0119], [0.025, -0.0154], [0.05, -0.0190], [0.075, -0.0208], [0.1, -0.0218], [0.15, -0.0227], [0.2, -0.0228], [0.25, -0.0224], [0.3, -0.0215], [0.4, -0.0186], [0.5, -0.0150], [0.6, -0.0114], [0.7, -0.0078], [0.8, -0.0044], [0.9, -0.0013], [0.95, 0], [1, 0]],
+      'Flat Plate': [[1, 0.01], [0.5, 0.01], [0, 0.01], [0, -0.01], [0.5, -0.01], [1, -0.01], [1, 0.01]]
+    };
+
+    // App state
+    const state = {
+      // Wing parameters
+      rootProfile: 'NACA 2412',
+      tipProfile: 'NACA 2412',
+      rootChord: 200,      // mm - chord length at root (left tower)
+      tipChord: 150,       // mm - chord length at tip (right tower)
+      span: 500,           // mm - wing span (distance foam is cut along)
+      sweep: 0,            // mm - leading edge offset at tip
+
+      // Cutting settings
+      stepDelay: 10,       // ms between motor steps (higher = slower)
+
+      // Machine configuration
+      towerDistance: 600,  // mm - distance between the two vertical towers
+      foamOffset: 100,     // mm - where foam starts from left tower
+      stepsPerMm: {
+        x: 100,            // steps/mm for X axis (left tower horizontal)
+        y: 100,            // steps/mm for Y axis (left tower vertical)
+        z: 100,            // steps/mm for Z axis (right tower vertical)
+        a: 100             // steps/mm for A axis (right tower horizontal)
+      },
+
+      // Runtime state
+      connected: false,
+      gcode: [],
+      importedMesh: null
+    };
+
+    // Three.js scene for main viewport
+    let scene, camera, renderer, controls;
+    let wingMesh = null;
+
+    // Three.js scene for slicer viewport
+    let slicerScene, slicerCamera, slicerRenderer, slicerControls;
+    let importedMesh = null;
+    let slicePlanes = [];
+
+    // WebSocket connection
+    let ws = null;
+
+    // ============================================================
+    // INITIALIZATION
+    // ============================================================
+
+    function init() {
+      console.log('[v0] init() starting...');
+      try {
+        initProfiles();
+        console.log('[v0] Profiles initialized');
+        initMainViewport();
+        console.log('[v0] Main viewport initialized');
+        initSlicerViewport();
+        console.log('[v0] Slicer viewport initialized');
+        initEventListeners();
+        console.log('[v0] Event listeners initialized');
+        updateWingPreview();
+        console.log('[v0] Wing preview updated');
+        updateStatus('Ready - Import a model or select wing profiles');
+        console.log('[v0] App ready!');
+      } catch (err) {
+        console.error('[v0] Init error:', err);
+        alert('Initialization failed: ' + err.message);
+      }
+    }
+
+    function initProfiles() {
+      const rootSelect = document.getElementById('root-profile');
+      const tipSelect = document.getElementById('tip-profile');
+
+      for (const name of Object.keys(AIRFOILS)) {
+        rootSelect.add(new Option(name, name));
+        tipSelect.add(new Option(name, name));
+      }
+
+      rootSelect.value = state.rootProfile;
+      tipSelect.value = state.tipProfile;
+    }
+
+    function initMainViewport() {
+      const container = document.getElementById('viewport');
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x12121e);
+
+      camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 10000);
+      camera.position.set(300, 200, 300);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      container.appendChild(renderer.domElement);
+
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+
+      // Lights
+      scene.add(new THREE.AmbientLight(0x404040, 0.5));
+      const dirLight = new THREE.DirectionalLight(0xffffff, 1);
+      dirLight.position.set(200, 300, 200);
+      scene.add(dirLight);
+
+      // Grid
+      const grid = new THREE.GridHelper(1000, 50, 0x444444, 0x333333);
+      grid.rotation.x = Math.PI / 2;
+      scene.add(grid);
+
+      // Axes
+      scene.add(new THREE.AxesHelper(100));
+
+      // Wire representation (between Y and Z axes)
+      const wireMaterial = new THREE.LineBasicMaterial({ color: 0xff6600 });
+      const wireGeom = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0, 0, state.wireOffset)
+      ]);
+      const wire = new THREE.Line(wireGeom, wireMaterial);
+      wire.name = 'wire';
+      scene.add(wire);
+
+      // Animation loop
+      function animate() {
+        requestAnimationFrame(animate);
+        controls.update();
+        renderer.render(scene, camera);
+      }
+      animate();
+
+      // Resize handler
+      window.addEventListener('resize', () => {
+        camera.aspect = container.clientWidth / container.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(container.clientWidth, container.clientHeight);
+      });
+    }
+
+    function initSlicerViewport() {
+      const container = document.getElementById('slicer-viewport');
+      if (!container) return;
+
+      slicerScene = new THREE.Scene();
+      slicerScene.background = new THREE.Color(0x12121e);
+
+      slicerCamera = new THREE.PerspectiveCamera(60, 1, 0.1, 10000);
+      slicerCamera.position.set(200, 200, 200);
+
+      slicerRenderer = new THREE.WebGLRenderer({ antialias: true });
+      slicerRenderer.setSize(100, 100); // Will be resized when modal opens
+      container.appendChild(slicerRenderer.domElement);
+
+      slicerControls = new OrbitControls(slicerCamera, slicerRenderer.domElement);
+      slicerControls.enableDamping = true;
+
+      // Lights
+      slicerScene.add(new THREE.AmbientLight(0x404040, 0.5));
+      const dirLight = new THREE.DirectionalLight(0xffffff, 1);
+      dirLight.position.set(200, 300, 200);
+      slicerScene.add(dirLight);
+
+      // Grid
+      slicerScene.add(new THREE.GridHelper(500, 25, 0x444444, 0x333333));
+      slicerScene.add(new THREE.AxesHelper(50));
+
+      function animateSlicer() {
+        requestAnimationFrame(animateSlicer);
+        slicerControls.update();
+        slicerRenderer.render(slicerScene, slicerCamera);
+      }
+      animateSlicer();
+    }
+
+    // ============================================================
+    // EVENT LISTENERS
+    // ============================================================
+
+    // Helper to safely bind events (won't crash if element missing)
+    function bindEvent(id, event, handler) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener(event, handler);
+      } else {
+        console.warn('[v0] Element not found:', id);
+      }
+    }
+
+    function initEventListeners() {
+      // Profile selects
+      bindEvent('root-profile', 'change', e => {
+        state.rootProfile = e.target.value;
+        updateWingPreview();
+      });
+
+      bindEvent('tip-profile', 'change', e => {
+        state.tipProfile = e.target.value;
+        updateWingPreview();
+      });
+
+      // Dimension inputs
+      bindEvent('root-chord', 'input', e => {
+        state.rootChord = parseFloat(e.target.value) || 200;
+        updateWingPreview();
+      });
+
+      bindEvent('tip-chord', 'input', e => {
+        state.tipChord = parseFloat(e.target.value) || 150;
+        updateWingPreview();
+      });
+
+      bindEvent('wing-span', 'input', e => {
+        state.span = parseFloat(e.target.value) || 500;
+        updateWingPreview();
+      });
+
+      bindEvent('wing-sweep', 'input', e => {
+        state.sweep = parseFloat(e.target.value) || 0;
+        updateWingPreview();
+      });
+
+      // Step delay
+      bindEvent('step-delay', 'input', e => {
+        state.stepDelay = parseInt(e.target.value);
+        const display = document.getElementById('step-delay-value');
+        if (display) display.textContent = state.stepDelay;
+      });
+
+      // Wire offset
+      bindEvent('wire-offset', 'input', e => {
+        state.wireOffset = parseFloat(e.target.value) || 400;
+        updateWireDisplay();
+      });
+
+      // Machine settings
+      bindEvent('tower-distance', 'input', e => {
+        state.towerDistance = parseFloat(e.target.value) || 600;
+      });
+
+      bindEvent('foam-offset', 'input', e => {
+        state.foamOffset = parseFloat(e.target.value) || 100;
+      });
+
+      // Steps per mm settings
+      bindEvent('steps-mm-x', 'input', e => {
+        state.stepsPerMm.x = parseFloat(e.target.value) || 100;
+      });
+      bindEvent('steps-mm-y', 'input', e => {
+        state.stepsPerMm.y = parseFloat(e.target.value) || 100;
+      });
+      bindEvent('steps-mm-z', 'input', e => {
+        state.stepsPerMm.z = parseFloat(e.target.value) || 100;
+      });
+      bindEvent('steps-mm-a', 'input', e => {
+        state.stepsPerMm.a = parseFloat(e.target.value) || 100;
+      });
+
+      // Import button
+      bindEvent('btn-import', 'click', () => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = '.stl,.obj';
+        input.onchange = e => {
+          const file = e.target.files[0];
+          if (file) loadModel(file);
+        };
+        input.click();
+      });
+
+      // Export button
+      bindEvent('btn-export', 'click', exportCutFile);
+
+      // Generate button
+      bindEvent('btn-generate', 'click', generateToolpath);
+
+      // Run button
+      bindEvent('btn-run', 'click', runCut);
+
+      // Connect button
+      bindEvent('btn-connect', 'click', () => {
+        document.getElementById('connect-modal').classList.remove('hidden');
+      });
+
+      bindEvent('close-connect', 'click', () => {
+        document.getElementById('connect-modal').classList.add('hidden');
+      });
+
+      bindEvent('btn-connect-server', 'click', connectToServer);
+      bindEvent('btn-do-connect', 'click', connectToArduino);
+      bindEvent('btn-refresh-ports', 'click', refreshPorts);
+
+      // E-stop
+      bindEvent('btn-estop', 'click', emergencyStop);
+
+      // Slicer modal
+      bindEvent('close-slicer', 'click', () => {
+        document.getElementById('slicer-modal').classList.add('hidden');
+      });
+
+      bindEvent('root-slice-pos', 'input', e => {
+        const display = document.getElementById('root-slice-value');
+        if (display) display.textContent = e.target.value + '%';
+        updateSlicePlanes();
+      });
+
+      bindEvent('tip-slice-pos', 'input', e => {
+        const display = document.getElementById('tip-slice-value');
+        if (display) display.textContent = e.target.value + '%';
+        updateSlicePlanes();
+      });
+
+      bindEvent('slice-axis', 'change', updateSlicePlanes);
+
+      bindEvent('btn-apply-slices', 'click', applySlicesToWing);
+
+      // View buttons
+      bindEvent('btn-top-view', 'click', () => setView('top'));
+      bindEvent('btn-front-view', 'click', () => setView('front'));
+      bindEvent('btn-side-view', 'click', () => setView('side'));
+      bindEvent('btn-3d-view', 'click', () => setView('3d'));
+    }
+
+    // ============================================================
+    // WING VISUALIZATION
+    // ============================================================
+
+    function updateWingPreview() {
+      // Remove existing wing
+      if (wingMesh) {
+        scene.remove(wingMesh);
+        wingMesh.geometry.dispose();
+        wingMesh.material.dispose();
+      }
+
+      const rootProfile = AIRFOILS[state.rootProfile];
+      const tipProfile = AIRFOILS[state.tipProfile];
+
+      if (!rootProfile || !tipProfile) return;
+
+      // Create wing geometry by connecting root and tip profiles
+      const geometry = createWingGeometry(rootProfile, tipProfile);
+      const material = new THREE.MeshPhongMaterial({
+        color: 0x4a9eff,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.8
+      });
+
+      wingMesh = new THREE.Mesh(geometry, material);
+      scene.add(wingMesh);
+
+      // Update profile preview canvas
+      drawProfilePreview();
+    }
+
+    function createWingGeometry(rootProfile, tipProfile) {
+      const geometry = new THREE.BufferGeometry();
+      const vertices = [];
+      const indices = [];
+
+      const rootPoints = rootProfile.length;
+      const tipPoints = tipProfile.length;
+      const numPoints = Math.min(rootPoints, tipPoints);
+
+      // Generate vertices for root and tip
+      for (let i = 0; i < numPoints; i++) {
+        // Root (Z = 0)
+        const rx = rootProfile[i][0] * state.rootChord;
+        const ry = rootProfile[i][1] * state.rootChord;
+        vertices.push(rx, ry, 0);
+
+        // Tip (Z = span)
+        const tx = tipProfile[i][0] * state.tipChord + state.sweep;
+        const ty = tipProfile[i][1] * state.tipChord;
+        vertices.push(tx, ty, state.span);
+      }
+
+      // Generate triangles connecting root to tip
+      for (let i = 0; i < numPoints - 1; i++) {
+        const r1 = i * 2;
+        const t1 = i * 2 + 1;
+        const r2 = (i + 1) * 2;
+        const t2 = (i + 1) * 2 + 1;
+
+        indices.push(r1, t1, r2);
+        indices.push(r2, t1, t2);
+      }
+
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+      geometry.setIndex(indices);
+      geometry.computeVertexNormals();
+
+      return geometry;
+    }
+
+    function drawProfilePreview() {
+      const canvas = document.getElementById('profile-preview');
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#12121e';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const rootProfile = AIRFOILS[state.rootProfile];
+      if (!rootProfile) return;
+
+      // Scale and center
+      const padding = 20;
+      const scaleX = (canvas.width - padding * 2);
+      const scaleY = (canvas.height - padding * 2) * 2;
+      const offsetY = canvas.height / 2;
+
+      // Draw profile
+      ctx.strokeStyle = '#4a9eff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+
+      for (let i = 0; i < rootProfile.length; i++) {
+        const x = padding + rootProfile[i][0] * scaleX;
+        const y = offsetY - rootProfile[i][1] * scaleY;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+
+      ctx.closePath();
+      ctx.stroke();
+
+      // Chord line
+      ctx.strokeStyle = '#666';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(padding, offsetY);
+      ctx.lineTo(canvas.width - padding, offsetY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    function updateWireDisplay() {
+      const wire = scene.getObjectByName('wire');
+      if (wire) {
+        wire.geometry.dispose();
+        wire.geometry = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(0, 0, state.wireOffset)
+        ]);
+      }
+    }
+
+    // ============================================================
+    // 3D MODEL LOADING & SLICING
+    // ============================================================
+
+    function loadModel(file) {
+      const ext = file.name.toLowerCase().split('.').pop();
+
+      // Open slicer modal immediately
+      document.getElementById('slicer-modal').classList.remove('hidden');
+      updateSlicerStatus('Loading ' + file.name + '...');
+
+      // Resize slicer renderer after modal opens
+      setTimeout(() => {
+        const container = document.getElementById('slicer-viewport');
+        if (container.clientWidth > 0) {
+          slicerRenderer.setSize(container.clientWidth, container.clientHeight);
+          slicerCamera.aspect = container.clientWidth / container.clientHeight;
+          slicerCamera.updateProjectionMatrix();
+        }
+      }, 100);
+
+      // Clear previous model
+      if (importedMesh) {
+        slicerScene.remove(importedMesh);
+        importedMesh = null;
+      }
+
+      if (ext === 'stl') {
+        // STL needs ArrayBuffer
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const loader = new STLLoader();
+            const geometry = loader.parse(e.target.result);
+            loadGeometryToSlicer(geometry, file.name);
+          } catch (err) {
+            updateSlicerStatus('Error loading STL: ' + err.message);
+            console.error('[v0] STL load error:', err);
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      } else if (ext === 'obj') {
+        // OBJ needs text
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const loader = new OBJLoader();
+            const object = loader.parse(e.target.result);
+            let foundMesh = false;
+            object.traverse(child => {
+              if (child.isMesh && !foundMesh) {
+                loadGeometryToSlicer(child.geometry, file.name);
+                foundMesh = true;
+              }
+            });
+            if (!foundMesh) {
+              updateSlicerStatus('No mesh found in OBJ file');
+            }
+          } catch (err) {
+            updateSlicerStatus('Error loading OBJ: ' + err.message);
+            console.error('[v0] OBJ load error:', err);
+          }
+        };
+        reader.readAsText(file);
+      } else {
+        updateSlicerStatus('Unsupported file format: ' + ext);
+      }
+    }
+
+    function loadGeometryToSlicer(geometry, filename) {
+      geometry.computeBoundingBox();
+      geometry.center();
+
+      const material = new THREE.MeshPhongMaterial({
+        color: 0x4a9eff,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.7
+      });
+
+      importedMesh = new THREE.Mesh(geometry, material);
+      slicerScene.add(importedMesh);
+
+      // Fit camera to model
+      const box = new THREE.Box3().setFromObject(importedMesh);
+      const size = box.getSize(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z);
+
+      slicerCamera.position.set(maxDim * 1.5, maxDim * 1.5, maxDim * 1.5);
+      slicerCamera.lookAt(0, 0, 0);
+      slicerControls.target.set(0, 0, 0);
+
+      state.importedMesh = { geometry, bounds: box };
+
+      updateSlicerStatus(`Loaded: ${filename} (${size.x.toFixed(1)} x ${size.y.toFixed(1)} x ${size.z.toFixed(1)} mm)`);
+      updateSlicePlanes();
+    }
+
+    function updateSlicePlanes() {
+      // Remove existing planes
+      slicePlanes.forEach(p => slicerScene.remove(p));
+      slicePlanes = [];
+
+      if (!state.importedMesh) return;
+
+      const bounds = state.importedMesh.bounds;
+      const size = bounds.getSize(new THREE.Vector3());
+      const axis = document.getElementById('slice-axis').value;
+
+      const rootPos = parseInt(document.getElementById('root-slice-pos').value) / 100;
+      const tipPos = parseInt(document.getElementById('tip-slice-pos').value) / 100;
+
+      // Create slice plane visualizations
+      const planeSize = Math.max(size.x, size.y, size.z) * 1.2;
+
+      // Root plane (green)
+      const rootPlaneGeom = new THREE.PlaneGeometry(planeSize, planeSize);
+      const rootPlaneMat = new THREE.MeshBasicMaterial({
+        color: 0x00ff00,
+        transparent: true,
+        opacity: 0.3,
+        side: THREE.DoubleSide
+      });
+      const rootPlane = new THREE.Mesh(rootPlaneGeom, rootPlaneMat);
+
+      // Tip plane (orange)
+      const tipPlaneGeom = new THREE.PlaneGeometry(planeSize, planeSize);
+      const tipPlaneMat = new THREE.MeshBasicMaterial({
+        color: 0xff6600,
+        transparent: true,
+        opacity: 0.3,
+        side: THREE.DoubleSide
+      });
+      const tipPlane = new THREE.Mesh(tipPlaneGeom, tipPlaneMat);
+
+      // Position planes based on axis
+      const min = bounds.min;
+      const axisSize = size[axis];
+
+      if (axis === 'x') {
+        rootPlane.rotation.y = Math.PI / 2;
+        rootPlane.position.x = min.x + axisSize * rootPos;
+        tipPlane.rotation.y = Math.PI / 2;
+        tipPlane.position.x = min.x + axisSize * tipPos;
+      } else if (axis === 'y') {
+        rootPlane.rotation.x = Math.PI / 2;
+        rootPlane.position.y = min.y + axisSize * rootPos;
+        tipPlane.rotation.x = Math.PI / 2;
+        tipPlane.position.y = min.y + axisSize * tipPos;
+      } else {
+        rootPlane.position.z = min.z + axisSize * rootPos;
+        tipPlane.position.z = min.z + axisSize * tipPos;
+      }
+
+      slicerScene.add(rootPlane);
+      slicerScene.add(tipPlane);
+      slicePlanes.push(rootPlane, tipPlane);
+
+      // Analyze hot wire feasibility
+      analyzeSliceFeasibility();
+    }
+
+    function analyzeSliceFeasibility() {
+      const warningsEl = document.getElementById('slicer-warnings');
+      if (!state.importedMesh) {
+        warningsEl.innerHTML = '';
+        return;
+      }
+
+      // Simple analysis - check if profiles would create undercuts
+      // In a real implementation, we'd slice the geometry and check
+      const warnings = [];
+
+      const rootPos = parseInt(document.getElementById('root-slice-pos').value);
+      const tipPos = parseInt(document.getElementById('tip-slice-pos').value);
+
+      if (Math.abs(rootPos - tipPos) < 10) {
+        warnings.push({
+          type: 'warning',
+          message: 'Root and tip slices are very close - wing will be very thin'
+        });
+      }
+
+      if (rootPos > tipPos) {
+        warnings.push({
+          type: 'warning',
+          message: 'Root position is past tip position - profiles may be swapped'
+        });
+      }
+
+      // Check model orientation
+      const size = state.importedMesh.bounds.getSize(new THREE.Vector3());
+      const axis = document.getElementById('slice-axis').value;
+
+      if (size[axis] < size.x / 2 && size[axis] < size.y / 2) {
+        warnings.push({
+          type: 'warning',
+          message: 'Model may be oriented incorrectly for this slice axis'
+        });
+      }
+
+      if (warnings.length === 0) {
+        warningsEl.innerHTML = '<div class="warning-item success">Slice configuration looks good</div>';
+      } else {
+        warningsEl.innerHTML = warnings.map(w =>
+          `<div class="warning-item ${w.type}">${w.message}</div>`
+        ).join('');
+      }
+    }
+
+    function applySlicesToWing() {
+      if (!state.importedMesh) {
+        alert('No model loaded');
+        return;
+      }
+
+      updateSlicerStatus('Extracting profiles from mesh...');
+
+      const geometry = state.importedMesh.geometry;
+      const bounds = state.importedMesh.bounds;
+      const size = bounds.getSize(new THREE.Vector3());
+      const axis = document.getElementById('slice-axis').value;
+      const scale = parseFloat(document.getElementById('model-scale').value) || 1;
+
+      const rootPos = parseInt(document.getElementById('root-slice-pos').value) / 100;
+      const tipPos = parseInt(document.getElementById('tip-slice-pos').value) / 100;
+
+      // Get slice positions along the axis
+      const axisMin = bounds.min[axis];
+      const axisMax = bounds.max[axis];
+      const rootZ = axisMin + (axisMax - axisMin) * rootPos;
+      const tipZ = axisMin + (axisMax - axisMin) * tipPos;
+
+      // Slice the mesh at both positions
+      const rootProfile = sliceMeshAtPosition(geometry, axis, rootZ);
+      const tipProfile = sliceMeshAtPosition(geometry, axis, tipZ);
+
+      if (rootProfile.length < 3 || tipProfile.length < 3) {
+        updateSlicerStatus('Could not extract valid profiles. Try adjusting slice positions.');
+        return;
+      }
+
+      // Normalize profiles to 0-1 range and add to AIRFOILS
+      const normalizedRoot = normalizeProfile(rootProfile, scale);
+      const normalizedTip = normalizeProfile(tipProfile, scale);
+
+      // Add custom profiles
+      AIRFOILS['Custom Root'] = normalizedRoot;
+      AIRFOILS['Custom Tip'] = normalizedTip;
+
+      // Update profile selects
+      const rootSelect = document.getElementById('root-profile');
+      const tipSelect = document.getElementById('tip-profile');
+
+      if (!rootSelect.querySelector('option[value="Custom Root"]')) {
+        rootSelect.add(new Option('Custom Root', 'Custom Root'));
+        tipSelect.add(new Option('Custom Root', 'Custom Root'));
+        rootSelect.add(new Option('Custom Tip', 'Custom Tip'));
+        tipSelect.add(new Option('Custom Tip', 'Custom Tip'));
+      }
+
+      rootSelect.value = 'Custom Root';
+      tipSelect.value = 'Custom Tip';
+      state.rootProfile = 'Custom Root';
+      state.tipProfile = 'Custom Tip';
+
+      // Calculate chord from profile bounds
+      const rootChord = Math.max(...rootProfile.map(p => p[0])) - Math.min(...rootProfile.map(p => p[0]));
+      const tipChord = Math.max(...tipProfile.map(p => p[0])) - Math.min(...tipProfile.map(p => p[0]));
+
+      state.rootChord = rootChord * scale;
+      state.tipChord = tipChord * scale;
+      state.span = Math.abs(tipZ - rootZ) * scale;
+
+      document.getElementById('root-chord').value = Math.round(state.rootChord);
+      document.getElementById('tip-chord').value = Math.round(state.tipChord);
+      document.getElementById('wing-span').value = Math.round(state.span);
+
+      // Close modal and update preview
+      document.getElementById('slicer-modal').classList.add('hidden');
+      updateWingPreview();
+      updateStatus(`Extracted profiles: Root (${rootProfile.length} pts), Tip (${tipProfile.length} pts)`);
+    }
+
+    // Slice mesh geometry at a given position along an axis
+    function sliceMeshAtPosition(geometry, axis, position) {
+      const posAttr = geometry.attributes.position;
+      const points = [];
+
+      // Axis indices: x=0, y=1, z=2
+      const axisIdx = axis === 'x' ? 0 : axis === 'y' ? 1 : 2;
+      const horzIdx = axis === 'x' ? 1 : 0; // horizontal in profile
+      const vertIdx = axis === 'z' ? 1 : 2; // vertical in profile
+
+      // Iterate through triangles
+      for (let i = 0; i < posAttr.count; i += 3) {
+        const v0 = [posAttr.getX(i), posAttr.getY(i), posAttr.getZ(i)];
+        const v1 = [posAttr.getX(i + 1), posAttr.getY(i + 1), posAttr.getZ(i + 1)];
+        const v2 = [posAttr.getX(i + 2), posAttr.getY(i + 2), posAttr.getZ(i + 2)];
+
+        // Check each edge of the triangle for intersection
+        const edges = [[v0, v1], [v1, v2], [v2, v0]];
+
+        for (const [a, b] of edges) {
+          const aVal = a[axisIdx];
+          const bVal = b[axisIdx];
+
+          // Check if edge crosses the slice plane
+          if ((aVal <= position && bVal >= position) || (aVal >= position && bVal <= position)) {
+            if (Math.abs(bVal - aVal) < 0.0001) continue; // Skip parallel edges
+
+            const t = (position - aVal) / (bVal - aVal);
+            const x = a[horzIdx] + t * (b[horzIdx] - a[horzIdx]);
+            const y = a[vertIdx] + t * (b[vertIdx] - a[vertIdx]);
+
+            points.push([x, y]);
+          }
+        }
+      }
+
+      if (points.length < 3) return [];
+
+      // Sort points to form a closed contour (simple angle-based sort from centroid)
+      const cx = points.reduce((s, p) => s + p[0], 0) / points.length;
+      const cy = points.reduce((s, p) => s + p[1], 0) / points.length;
+
+      points.sort((a, b) => Math.atan2(a[1] - cy, a[0] - cx) - Math.atan2(b[1] - cy, b[0] - cx));
+
+      // Remove duplicate/close points
+      const filtered = [points[0]];
+      for (let i = 1; i < points.length; i++) {
+        const last = filtered[filtered.length - 1];
+        const dist = Math.sqrt((points[i][0] - last[0]) ** 2 + (points[i][1] - last[1]) ** 2);
+        if (dist > 0.1) {
+          filtered.push(points[i]);
+        }
+      }
+
+      return filtered;
+    }
+
+    // Normalize profile to 0-1 chord range
+    function normalizeProfile(points, scale = 1) {
+      if (points.length === 0) return [];
+
+      const minX = Math.min(...points.map(p => p[0]));
+      const maxX = Math.max(...points.map(p => p[0]));
+      const chord = maxX - minX;
+
+      if (chord < 0.001) return [];
+
+      return points.map(p => [
+        (p[0] - minX) / chord,
+        (p[1]) / chord
+      ]);
+    }
+
+    function updateSlicerStatus(message) {
+      document.getElementById('slicer-status').textContent = message;
+    }
+
+    // ============================================================
+    // TOOLPATH GENERATION
+    // ============================================================
+
+    function generateToolpath() {
+      const rootProfile = AIRFOILS[state.rootProfile];
+      const tipProfile = AIRFOILS[state.tipProfile];
+
+      if (!rootProfile || !tipProfile) {
+        alert('Please select root and tip profiles');
+        return;
+      }
+
+      const gcode = [];
+
+      // Header
+      gcode.push('; Foam Cutter Toolpath');
+      gcode.push(`; Generated: ${new Date().toISOString()}`);
+      gcode.push(`; Root: ${state.rootProfile} @ ${state.rootChord}mm`);
+      gcode.push(`; Tip: ${state.tipProfile} @ ${state.tipChord}mm`);
+      gcode.push(`; Span: ${state.span}mm`);
+      gcode.push('');
+
+      // Machine setup
+      gcode.push(`S${state.stepDelay}`);  // Step delay
+      gcode.push('H');  // Home
+      gcode.push('');
+
+      // Calculate positions
+      // X,Y control root side (motors 1,2)
+      // Z,A control tip side (motors 3,4)
+
+      let totalDist = 0;
+      let prevX = 0, prevY = 0, prevZ = 0, prevA = 0;
+
+      const numPoints = Math.min(rootProfile.length, tipProfile.length);
+
+      gcode.push('; Start cutting');
+
+      for (let i = 0; i < numPoints; i++) {
+        // Root position (X = horizontal, Y = vertical)
+        const x = Math.round(rootProfile[i][0] * state.rootChord);
+        const y = Math.round(rootProfile[i][1] * state.rootChord);
+
+        // Tip position (Z = horizontal, A = vertical)
+        const z = Math.round(tipProfile[i][0] * state.tipChord);
+        const a = Math.round(tipProfile[i][1] * state.tipChord);
+
+        // Move all 4 axes simultaneously
+        gcode.push(`M${x},${y},${z},${a}`);
+
+        // Calculate distance for statistics
+        const dx = x - prevX, dy = y - prevY, dz = z - prevZ, da = a - prevA;
+        totalDist += Math.sqrt(dx * dx + dy * dy + dz * dz + da * da);
+        prevX = x; prevY = y; prevZ = z; prevA = a;
+      }
+
+      gcode.push('');
+      gcode.push('H');  // Home when done
+      gcode.push('; End');
+
+      state.gcode = gcode;
+
+      // Update UI
+      document.getElementById('gcode-preview').textContent = gcode.slice(0, 20).join('\n') + '\n...';
+      document.getElementById('stat-distance').textContent = Math.round(totalDist) + ' mm';
+      document.getElementById('stat-time').textContent = Math.round(totalDist * state.stepDelay / 60000) + ' min';
+      document.getElementById('stat-lines').textContent = gcode.length;
+
+      updateStatus('Toolpath generated');
+    }
+
+    // ============================================================
+    // FILE EXPORT
+    // ============================================================
+
+    function exportCutFile() {
+      if (state.gcode.length === 0) {
+        generateToolpath();
+      }
+
+      const content = state.gcode.join('\n');
+      const blob = new Blob([content], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'wing.cut';
+      a.click();
+
+      URL.revokeObjectURL(url);
+      updateStatus('Cut file exported');
+    }
+
+    // ============================================================
+    // MACHINE CONNECTION
+    // ============================================================
+
+    function connectToServer() {
+      const address = document.getElementById('server-address').value;
+      const [host, port] = address.split(':');
+
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        document.getElementById('server-status').textContent = 'Already connected';
+        document.getElementById('server-status').style.color = '#4aff4a';
+        return;
+      }
+
+      document.getElementById('server-status').textContent = 'Connecting...';
+      document.getElementById('server-status').style.color = '#ffb84a';
+
+      try {
+        const wsUrl = `ws://${host}:${port || 8765}`;
+        console.log('[v0] Connecting to WebSocket:', wsUrl);
+        ws = new WebSocket(wsUrl);
+
+        ws.onopen = (event) => {
+          console.log('[v0] WebSocket onopen fired', event);
+          document.getElementById('status-dot').classList.add('pending');
+          document.getElementById('connection-text').textContent = 'Server Connected';
+          document.getElementById('server-status').textContent = 'Connected to server';
+          document.getElementById('server-status').style.color = '#4aff4a';
+          updateStatus('Connected to Python server - select a serial port');
+          refreshPorts();
+        };
+
+        ws.onclose = (event) => {
+          console.log('[v0] WebSocket onclose fired', event.code, event.reason);
+          document.getElementById('status-dot').classList.remove('connected', 'pending');
+          document.getElementById('connection-text').textContent = 'Disconnected';
+          document.getElementById('server-status').textContent = `Disconnected (code: ${event.code})`;
+          document.getElementById('server-status').style.color = '#ff4a4a';
+          state.connected = false;
+          updateStatus('Disconnected from server');
+        };
+
+        ws.onerror = (event) => {
+          console.log('[v0] WebSocket onerror fired', event);
+          document.getElementById('server-status').textContent = 'Connection failed';
+          document.getElementById('server-status').style.color = '#ff4a4a';
+        };
+
+        ws.onmessage = (e) => {
+          console.log('[v0] WebSocket message received:', e.data);
+          const data = JSON.parse(e.data);
+          handleServerMessage(data);
+        };
+
+      } catch (err) {
+        console.error('[v0] WebSocket connection error:', err);
+        document.getElementById('server-status').textContent = 'Error: ' + err.message;
+        document.getElementById('server-status').style.color = '#ff4a4a';
+      }
+    }
+
+    function connectToArduino() {
+      const serialPort = document.getElementById('serial-port').value;
+
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        alert('Connect to the Python server first (Step 2)');
+        return;
+      }
+
+      if (!serialPort) {
+        alert('Select a serial port from the dropdown');
+        return;
+      }
+
+      updateStatus('Connecting to Arduino on ' + serialPort + '...');
+      ws.send(JSON.stringify({ action: 'connect', port: serialPort }));
+    }
+
+    function handleServerMessage(data) {
+      if (data.action === 'ports') {
+        const select = document.getElementById('serial-port');
+        select.innerHTML = '<option value="">Select port...</option>';
+        for (const port of data.ports) {
+          select.add(new Option(`${port.device} - ${port.description}`, port.device));
+        }
+      } else if (data.action === 'connected') {
+        if (data.success) {
+          document.getElementById('status-dot').classList.remove('pending');
+          document.getElementById('status-dot').classList.add('connected');
+          document.getElementById('connection-text').textContent = 'Connected';
+          document.getElementById('connect-modal').classList.add('hidden');
+          state.connected = true;
+          updateStatus('Connected to Arduino');
+        } else {
+          alert('Failed to connect: ' + data.error);
+        }
+      } else if (data.action === 'position') {
+        document.getElementById('machine-pos').textContent =
+          `X: ${data.X} Y: ${data.Y} Z: ${data.Z} A: ${data.A}`;
+      } else if (data.action === 'progress') {
+        updateStatus(`Cutting: ${data.current}/${data.total}`);
+      } else if (data.action === 'complete') {
+        updateStatus('Cut complete');
+      }
+    }
+
+    function refreshPorts() {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ action: 'list_ports' }));
+      }
+    }
+
+    async function emergencyStop() {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ action: 'estop' }));
+        updateStatus('EMERGENCY STOP');
+      }
+    }
+
+    async function runCut() {
+      if (!state.connected) {
+        alert('Connect to machine first');
+        return;
+      }
+
+      if (state.gcode.length === 0) {
+        generateToolpath();
+      }
+
+      ws.send(JSON.stringify({
+        action: 'run',
+        gcode: state.gcode
+      }));
+
+      updateStatus('Starting cut...');
+    }
+
+    // ============================================================
+    // VIEW CONTROLS
+    // ============================================================
+
+    function setView(view) {
+      const dist = 400;
+      switch (view) {
+        case 'top':
+          camera.position.set(0, dist, 0);
+          break;
+        case 'front':
+          camera.position.set(0, 0, dist);
+          break;
+        case 'side':
+          camera.position.set(dist, 0, 0);
+          break;
+        case '3d':
+          camera.position.set(dist * 0.7, dist * 0.5, dist * 0.7);
+          break;
+      }
+      camera.lookAt(0, 0, state.span / 2);
+      controls.target.set(0, 0, state.span / 2);
+    }
+
+    // ============================================================
+    // UTILITIES
+    // ============================================================
+
+    function updateStatus(message) {
+      document.getElementById('status-message').textContent = message;
+    }
+
+    // ============================================================
+    // START APP
+    // ============================================================
+
+    // ES modules are deferred and run after DOM is parsed
+    // But DOMContentLoaded may have already fired, so check readyState
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      // DOM already ready, init immediately
+      init();
+    }
+  </script>
+</body>
+
+</html>
